@@ -23,7 +23,9 @@ composer require solophp/contracts
 
 ### Router
 
-> **Deprecated since 1.6, removed in 2.0.** `solophp/router` 4 does not implement these interfaces and `solophp/application` 4.0.1 does not use them: routes are registered on `Solo\Router\RouteCollector`, and `Solo\Router\Router::resolve()` returns `Matched`, `NotFound` or `MethodNotAllowed` with the allowed methods. They remain for `solophp/router` 3.x and `solophp/application` up to 4.0.0.
+> **Deprecated since 1.6, scheduled for removal in 2.0.** These interfaces support `solophp/router` 3.x starting with 3.5 and `solophp/application` through 4.0.0. Router 2.x has an incompatible `addRoute()` return type, and Router 3.0–3.4 matches HTTP methods case-insensitively.
+>
+> In `solophp/router` 4, register routes on `Solo\Router\RouteCollector`. `Solo\Router\Router::resolve()` returns `Matched`, `NotFound` or `MethodNotAllowed` with the allowed methods. As of 4.0.1, `solophp/application` no longer uses the routing interfaces.
 
 **`RouterInterface`** - Framework-agnostic interface for HTTP routing implementations.
 
@@ -66,16 +68,37 @@ class MyRouter implements RouterInterface, AllowedMethodsInterface
 
 ### Job Queue
 
-**`JobInterface`** - Interface for executable job classes.
+**`JobInterface`** - Defines the `handle()` method for executable jobs.
+
+The example below uses `ContainerJobCodec` from `solophp/job-queue` 2.x (PHP 8.3+). This codec requires `PersistableJobInterface`, which extends `JobInterface` and `JsonSerializable`. The producer saves the email address with the job, and the worker restores it before calling `handle()`.
 
 ```php
-use Solo\Contracts\JobQueue\JobInterface;
+use Psr\Container\ContainerInterface;
+use Solo\JobQueue\Codec\PersistableJobInterface;
 
-class SendEmailJob implements JobInterface
+final class SendEmailJob implements PersistableJobInterface
 {
+    public function __construct(private readonly string $email)
+    {
+    }
+
+    public function jsonSerialize(): array
+    {
+        return ['email' => $this->email];
+    }
+
+    public static function createFromContainer(ContainerInterface $container, array $data): self
+    {
+        if (!is_string($data['email'] ?? null)) {
+            throw new InvalidArgumentException('Expected an email address.');
+        }
+
+        return new self($data['email']);
+    }
+
     public function handle(): void
     {
-        // Job execution logic
+        // Send the welcome email to $this->email.
     }
 }
 ```
@@ -98,7 +121,11 @@ class SignupService
 }
 ```
 
-**`JobProcessorInterface`** - Executes queued jobs. `processJobs()` runs maintenance and then up to `$limit` jobs, `processNext()` runs one job without maintenance, and `maintain()` recovers attempts abandoned by stopped workers and expires overdue jobs. Workers and schedulers depend on it.
+**`JobProcessorInterface`** - Executes queued jobs in workers and schedulers.
+
+- `processJobs($limit)` runs maintenance once and then executes up to `$limit` jobs for a positive limit. A zero limit returns `0` without running maintenance or jobs. A negative limit throws `InvalidArgumentException`.
+- `processNext()` runs one ready job without maintenance.
+- `maintain()` recovers attempts abandoned by stopped workers and expires overdue jobs. Call it directly to run maintenance alone.
 
 **`JobQueueInterface`** - *Deprecated since 1.9.* The broad v1 queue interface; use `JobProducerInterface` and `JobProcessorInterface` instead.
 
@@ -182,6 +209,7 @@ class MyContainer implements WritableContainerInterface
 **`EmitterInterface`** - Interface for HTTP response emitters that send PSR-7 responses to the client.
 
 ```php
+use Psr\Http\Message\ResponseInterface;
 use Solo\Contracts\Http\EmitterInterface;
 
 class SapiEmitter implements EmitterInterface
@@ -198,7 +226,7 @@ class SapiEmitter implements EmitterInterface
 ```json
 {
     "require": {
-        "solophp/contracts": "^1.7"
+        "solophp/contracts": "^1.9"
     }
 }
 ```

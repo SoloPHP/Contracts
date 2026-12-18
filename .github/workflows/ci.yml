@@ -33,3 +33,6 @@ jobs:
 
       - name: Check interface autoloading
         run: php tests/autoload.php
+
+      - name: Run PHPStan
+        run: composer analyze

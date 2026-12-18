@@ -10,12 +10,14 @@ namespace Solo\Contracts\JobQueue;
 interface JobProcessorInterface
 {
     /**
-     * Run maintenance once, then execute up to $limit ready jobs.
+     * For a positive limit, run maintenance once, then execute up to $limit ready jobs.
+     * A zero limit returns 0 without running maintenance or executing jobs.
      *
-     * @param int         $limit Maximum number of attempts to execute
-     * @param string|null $type  If provided, only jobs with this type are executed
+     * @param non-negative-int $limit Maximum number of attempts to execute
+     * @param string|null      $type  If provided, only jobs with this type are executed
      *
      * @return int Number of attempts executed, never greater than $limit
+     * @throws \InvalidArgumentException If $limit is negative
      */
     public function processJobs(int $limit = 10, ?string $type = null): int;
 

@@ -8,7 +8,7 @@ $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . 
 $count = 0;
 
 foreach ($files as $file) {
-    if ($file->getExtension() !== 'php') {
+    if (!$file instanceof SplFileInfo || $file->getExtension() !== 'php') {
         continue;
     }
 
